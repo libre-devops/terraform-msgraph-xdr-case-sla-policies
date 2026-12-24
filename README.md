@@ -522,6 +522,23 @@ Not tested on a live tenant yet:
 An example's policies are as real as your own. They time the cases in your tenant, and destroying the example deletes
 them.
 
+## Terraform policy
+
+[`policies`](./policies) holds [Terraform policies](https://developer.hashicorp.com/terraform/policy) for
+the resources this module manages. In an HCP Terraform or Terraform Enterprise policy set they check
+every plan, whichever module or resource block a resource comes from.
+
+| Policy | Resource | What it asks for |
+|--------|----------|------------------|
+| `case_sla_policy_says_whether_it_is_active` | `msgraph_resource` | Set `isActive` to true or false. Graph accepts an SLA policy without it, but from then on cannot list the tenant's SLA policies until that one is deleted. |
+
+They warn and never stop a run, and the module works the same without them. To use them, copy the
+folder at a release tag into the repository behind your policy set, and raise `enforcement_level` on
+the ones that should stop a run. They need Terraform 1.17 or later. `just policy` checks them with
+[`tfpolicy`](https://developer.hashicorp.com/terraform/policy/install), and the
+[Terraform policy standards](https://libredevops.org/docs/documents/terraform-policy-standards) say how
+they are written.
+
 ## Developing
 
 Local work needs **PowerShell 7+** and **[`just`](https://github.com/casey/just)**, because the recipes
@@ -532,8 +549,9 @@ just with `brew install just` or `uv tool install rust-just`.
 Run `just` to list recipes: `just update-ldo-pwsh` (install or force-update LibreDevOpsHelpers from
 PSGallery), `just validate`, `just scan` (Trivy only), `just pwsh-analyze` (PSScriptAnalyzer only),
 `just schema-coverage` (every provider argument and block exposed; needs uv), `just plan`,
-`just apply`, `just destroy`, `just e2e`, `just test`, `just yaml` (the YAML files against the
-schema with both tools, as CI does on Linux and Windows; needs uv), and `just docs`. Releasing is also `just`:
+`just apply`, `just destroy`, `just e2e`, `just test`, `just yaml` (the YAML files against the schema
+with both tools, as CI does on Linux and Windows; needs uv), `just policy` (the Terraform policies and
+their tests; needs tfpolicy), and `just docs`. Releasing is also `just`:
 `just increment-release [patch|minor|major]` bumps, tags, and publishes a GitHub release, and the
 Terraform Registry picks up the tag.
 
