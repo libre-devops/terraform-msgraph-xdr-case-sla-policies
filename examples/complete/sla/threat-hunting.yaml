@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../schema/sla-policies.schema.json
+sla_policies:
+  Threat hunt request:
+    case_type: genericCase
+    description: Time to answer a request for a threat hunt.
+    set_criteria:
+      - property: tags
+        values: [Hunting request]
+    exit_criteria:
+      - property: status
+        values: [Closed]
+    # A request that comes to match the other timer starts from zero.
+    reset_time_on_recalculation: true
+    timers:
+      # Either is enough: an urgent request, or one from an executive.
+      - filters:
+          - any:
+              - property: priority
+                values: [High]
+              - property: tags
+                values: [Executive]
+        warning_threshold_in_minutes: 360
+        breach_threshold_in_minutes: 480
+    default_timer:
+      warning_threshold_in_minutes: 2160
+      breach_threshold_in_minutes: 2880

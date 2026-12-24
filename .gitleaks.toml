@@ -1,0 +1,6 @@
+# Secret scanning: gitleaks' default rules. Keep any allowance narrow and give its reason, so a real
+# secret beside it is still caught.
+title = "terraform-msgraph-xdr-case-sla-policies"
+
+[extend]
+useDefault = true

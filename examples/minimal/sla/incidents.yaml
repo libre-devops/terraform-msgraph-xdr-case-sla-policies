@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../../../schema/sla-policies.schema.json
+sla_policies:
+  High severity incident response:
+    case_type: incidentCase
+    description: Time to close a high severity incident.
+    set_criteria:
+      - property: severity
+        values: [High]
+    exit_criteria:
+      - property: status
+        values: [Closed]
+    default_timer:
+      warning_threshold_in_minutes: 240
+      breach_threshold_in_minutes: 480

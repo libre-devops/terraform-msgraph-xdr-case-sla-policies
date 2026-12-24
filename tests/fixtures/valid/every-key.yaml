@@ -1,0 +1,100 @@
+# yaml-language-server: $schema=../../../schema/sla-policies.schema.json
+# Every key, every operator, and every property with an operator of its kind.
+sla_policies:
+  Every key:
+    case_type: incidentCase
+    description: Every input set.
+    enabled: false
+    set_criteria:
+      - property: priority
+        operator: equals
+        values: [High, Medium]
+      - property: severity
+        operator: notEquals
+        values: [informational]
+      - property: classification
+        operator: changed
+      - all:
+          - property: determination
+            values: [phishing]
+          - property: categories
+            values: [Malware, Ransomware]
+          - property: serviceSources
+            operator: noneOf
+            values: [microsoftDefenderForCloudApps]
+    exit_criteria:
+      - any:
+          - property: status
+            values: [Closed]
+          - all:
+              - property: assignedTo
+                operator: isNotEmpty
+              - property: tags
+                operator: contains
+                values: [Handed over]
+    pause_criteria:
+      - any:
+          - property: systemTags
+            operator: doesNotContain
+            values: [Critical asset]
+          - property: closingNotes
+            operator: isEmpty
+    reset_time_on_recalculation: false
+    timers:
+      - filters:
+          - property: createdDateTime
+            operator: isAfter
+            values: ["2026-12-01T00:00:00Z"]
+          - property: lastModifiedDateTime
+            operator: isBefore
+            values: ["2027-01-01T00:00:00Z"]
+        warning_threshold_in_minutes: 3
+        breach_threshold_in_minutes: 5
+      - filters:
+          - property: customFields.0f8fad5b-d9cb-469f-a165-70867728950e
+            operator: greaterThan
+            values: ["10"]
+        breach_threshold_in_minutes: 60
+      - filters:
+          - any:
+              - property: customFields.0f8fad5b-d9cb-469f-a165-70867728950e
+                operator: lessThan
+                values: ["3"]
+              - property: customFields.7c9e6679-7425-40de-944b-e07fc1f90ae7
+                operator: changedTo
+                values: [Contained]
+              - property: customFields.7c9e6679-7425-40de-944b-e07fc1f90ae7
+                operator: changedFrom
+                values: [Open]
+        breach_threshold_in_minutes: 90
+    default_timer:
+      warning_threshold_in_minutes: 240
+      breach_threshold_in_minutes: 480
+
+  Not for incidents:
+    case_type: genericCase
+    exit_criteria:
+      - property: status
+        operator: notEquals
+        values: [New, Open]
+    set_criteria:
+      - all:
+          - property: displayName
+            operator: contains
+            values: [Review]
+          - any:
+              - property: description
+                operator: isNotEmpty
+              - property: dueDateTime
+                operator: isEmpty
+    default_timer:
+      breach_threshold_in_minutes: 1440
+
+  Least there can be:
+    case_type: exposureCase
+    exit_criteria:
+      - property: tags
+        operator: anyOf
+        values: [Done]
+    default_timer:
+      breach_threshold_in_minutes: 5

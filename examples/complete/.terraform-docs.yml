@@ -1,0 +1,75 @@
+formatter: "markdown table"
+version: ">= 0.19.0"
+
+header-from: terraform.tf
+
+recursive:
+  enabled: false
+
+# Embed the example's own YAML and main.tf at the top of the generated section so the README shows exactly
+# what the example does, then the usual terraform-docs sections.
+content: |-
+  ## Example configuration
+
+  `sla/incident-response.yaml`
+
+  ```yaml
+  {{ include "sla/incident-response.yaml" }}
+  ```
+
+  `sla/threat-hunting.yaml`
+
+  ```yaml
+  {{ include "sla/threat-hunting.yaml" }}
+  ```
+
+  `sla/detection-engineering.yaml`
+
+  ```yaml
+  {{ include "sla/detection-engineering.yaml" }}
+  ```
+
+  `main.tf`
+
+  ```hcl
+  {{ include "main.tf" }}
+  ```
+
+  {{ .Requirements }}
+
+  {{ .Providers }}
+
+  {{ .Modules }}
+
+  {{ .Resources }}
+
+  {{ .Inputs }}
+
+  {{ .Outputs }}
+
+output:
+  file: README.md
+  mode: inject
+  template: |-
+    <!-- BEGIN_TF_DOCS -->
+    {{ .Content }}
+    <!-- END_TF_DOCS -->
+
+sort:
+  enabled: true
+  by: name
+
+settings:
+  anchor: true
+  color: true
+  default: true
+  description: true
+  escape: true
+  hide-empty: false
+  html: true
+  indent: 2
+  lockfile: false
+  read-comments: true
+  required: true
+  sensitive: true
+  type: true

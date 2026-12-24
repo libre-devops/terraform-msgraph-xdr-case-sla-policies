@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../schema/sla-policies.schema.json
+sla_policies:
+  Broken:
+    case_type: incidentCase
+    exit_criteria:
+      - property: status
+        values: [Closed]
+    timers:
+      - breach_threshold_in_minutes: 60
+    default_timer:
+      breach_threshold_in_minutes: 480

@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=../../../schema/sla-policies.schema.json
+sla_policies:
+  Broken:
+    case_type: incidentCase
+    exit_criteria:
+      - property: status
+        values: [Closed]
+    timers:
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 60
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 61
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 62
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 63
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 64
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 65
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 66
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 67
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 68
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 69
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 70
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 71
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 72
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 73
+      - filters:
+          - property: priority
+            values: [High]
+        breach_threshold_in_minutes: 74
+    default_timer:
+      breach_threshold_in_minutes: 480

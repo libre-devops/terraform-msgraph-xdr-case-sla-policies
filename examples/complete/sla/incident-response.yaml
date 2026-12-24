@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../../../schema/sla-policies.schema.json
+sla_policies:
+  # Every incident, timed by its severity: the first timer whose filters match.
+  Incident resolution by severity:
+    case_type: incidentCase
+    description: Time to close an incident, by severity.
+    exit_criteria:
+      - property: status
+        values: [Closed]
+    # The time stops while an incident has this tag.
+    pause_criteria:
+      - property: tags
+        values: [Awaiting user]
+    # An incident whose severity changes takes the other limit, and keeps the time that has passed.
+    reset_time_on_recalculation: false
+    timers:
+      - filters:
+          - property: severity
+            values: [High]
+        warning_threshold_in_minutes: 180
+        breach_threshold_in_minutes: 240
+      - filters:
+          - property: severity
+            values: [Medium]
+        warning_threshold_in_minutes: 1080
+        breach_threshold_in_minutes: 1440
+    default_timer:
+      breach_threshold_in_minutes: 4320
+
+  # Ends when somebody takes the incident, so it times the wait and not the work.
+  Incident pick-up:
+    case_type: incidentCase
+    description: Time until an analyst takes a high severity incident.
+    set_criteria:
+      - property: severity
+        values: [High]
+    exit_criteria:
+      - any:
+          - property: assignedTo
+            operator: isNotEmpty
+          - property: status
+            values: [Closed]
+    default_timer:
+      warning_threshold_in_minutes: 10
+      breach_threshold_in_minutes: 15

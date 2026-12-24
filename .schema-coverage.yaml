@@ -1,0 +1,29 @@
+# Provider arguments and blocks this module deliberately does not expose.
+#
+# `just schema-coverage` (and CI) compares every resource in the module with the provider schema and
+# fails on any argument or block the module does not set, any deprecated or removed one it still
+# sets, and a missing timeouts block. A gap left on purpose is listed here with the reason, so the
+# decision is reviewed in the pull request. path is the resource type, then the argument or block,
+# with nested blocks separated by dots. An entry that no longer matches a gap fails the check too.
+
+exclusions:
+  - path: msgraph_resource.create_method
+    reason: Graph creates an SLA policy with a POST to the case type's collection, the default.
+  - path: msgraph_resource.create_query_parameters
+    reason: Creating a policy takes no query parameters.
+  - path: msgraph_resource.delete_query_parameters
+    reason: Deleting a policy takes no query parameters.
+  - path: msgraph_resource.read_query_parameters
+    reason: >-
+      A get of one policy returns it whole, its criteria and timers included. The one parameter it
+      takes, $select, would only hide changes from the plan.
+  - path: msgraph_resource.retry
+    reason: >-
+      The provider matches a retry expression against successful answers too, so one could send the
+      POST that creates a policy twice. The transient errors are retried without it.
+  - path: msgraph_resource.update_query_parameters
+    reason: Updating a policy takes no query parameters.
+  - path: msgraph_update_resource.read_query_parameters
+    reason: As for msgraph_resource. $select would only hide changes from the plan.
+  - path: msgraph_update_resource.update_query_parameters
+    reason: Updating a policy takes no query parameters.

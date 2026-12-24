@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../../../schema/sla-policies.schema.json
+sla_policies:
+  Broken:
+    case_type: incidentCase
+    set_criteria:
+      - property: dueDateTime
+        operator: notEquals
+        values: ["2026-12-31T00:00:00Z"]
+    exit_criteria:
+      - property: status
+        values: [Closed]
+    default_timer:
+      breach_threshold_in_minutes: 480
