@@ -58,14 +58,15 @@ the spelling: a misspelt set_criteria covers every case of the type.
 - case_type: the cases the policy is for: incidentCase, genericCase or exposureCase. Not every tenant
   has exposureCase.
 - description: up to 5,000 characters.
-- enabled: false keeps the policy and leaves new cases out of it.
+- enabled: false marks the policy as inactive. Defender was seen to put an inactive policy on new
+  cases all the same, so to keep one off them, take it out or narrow its set_criteria.
 - set_criteria: which cases the policy covers. The time starts when a case meets them. Default every
   case of the type.
 - exit_criteria: when the policy ends for a case.
 - pause_criteria: the time stops while a case matches these. Default it never stops.
 - reset_time_on_recalculation: what happens when a case stops matching its timer and matches another of
   the policy, as when its severity changes. It then takes that timer's limit: false keeps the time that
-  has passed, true starts from zero. Left out, it most likely goes on with the limit it had.
+  has passed, true starts from zero. Left out, it goes on with the limit it had.
 - timers: thresholds for some of the cases, up to 14 timers, each with filters. They are tried in order,
   and the first whose filters match a case times it.
 - default_timer: thresholds for a case no other timer matches.
@@ -77,8 +78,9 @@ Criteria and filters are lists whose every item must match. An item is one check
 where one of its items is enough, or all, where every one must match. A group holds checks. It can
 also hold groups when it is the only item of its list, because Graph takes two levels.
 A check has a property, an operator (default equals, or anyOf for a property that holds a list) and
-values to compare with, which changed, isEmpty and isNotEmpty do not take. A custom field is
-customFields.<key>.
+values to compare with, which changed, isEmpty and isNotEmpty do not take. One matching value is enough.
+A status is New, Open or Closed, which are sent as their ids, or the id of one that the tenant has added.
+A custom field is customFields.<key>.
 DESC
   type = map(object({
     case_type   = optional(string)

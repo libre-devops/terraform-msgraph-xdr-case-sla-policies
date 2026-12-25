@@ -16,6 +16,7 @@ variables {
 
   block     = "#microsoft.graph.security.caseManagement.slaPolicyCriteriaBlock"
   condition = "#microsoft.graph.security.caseManagement.slaPolicyCondition"
+  closed    = "22222222-2222-2222-2222-222222222222" # the status Closed, in Graph
 }
 
 # ---- what is sent --------------------------------------------------------------------------------
@@ -44,7 +45,7 @@ run "a_policy_with_only_what_it_needs" {
     condition = jsonencode(msgraph_resource.sla_policy["Close in eight hours"].body) == jsonencode({
       displayName  = "Close in eight hours"
       isActive     = true
-      exitCriteria = { logicalOperator = "and", conditions = [{ "@odata.type" = var.condition, property = "status", operator = "equals", values = ["Closed"] }] }
+      exitCriteria = { logicalOperator = "and", conditions = [{ "@odata.type" = var.condition, property = "status", operator = "equals", values = [var.closed] }] }
       timers       = [{ order = 0, isDefault = true, filters = null, breachThresholdInMinutes = 480, warningThresholdInMinutes = null }]
     })
     error_message = "The policy should go out whole, with isActive, without the parts it does not have, and with nulls for the warning and the filters its default timer does without."
@@ -105,7 +106,7 @@ run "a_policy_with_everything" {
         { "@odata.type" = var.condition, property = "severity", operator = "equals", values = ["High", "Medium"] },
         { "@odata.type" = var.condition, property = "tags", operator = "anyOf", values = ["VIP"] },
       ] }
-      exitCriteria         = { logicalOperator = "and", conditions = [{ "@odata.type" = var.condition, property = "status", operator = "equals", values = ["Closed"] }] }
+      exitCriteria         = { logicalOperator = "and", conditions = [{ "@odata.type" = var.condition, property = "status", operator = "equals", values = [var.closed] }] }
       pauseCriteria        = { logicalOperator = "and", conditions = [{ "@odata.type" = var.condition, property = "assignedTo", operator = "isEmpty", values = [] }] }
       recalculateCondition = { shouldResetTime = false }
       timers = [
@@ -202,16 +203,16 @@ run "every_list_takes_every_shape_of_group" {
       for shape in ["any any", "any all", "all any", "all all"] : shape => merge(var.sound, {
         for list in ["set_criteria", "exit_criteria", "pause_criteria"] : list => [{
           (split(" ", shape)[0]) = [
-            { property = "status", operator = "notEquals", values = [list] },
-            { (split(" ", shape)[1]) = [{ property = "status", operator = "notEquals", values = ["inner ${list}"] }] },
+            { property = "displayName", operator = "notEquals", values = [list] },
+            { (split(" ", shape)[1]) = [{ property = "displayName", operator = "notEquals", values = ["inner ${list}"] }] },
           ]
         }]
         }, {
         timers = [{
           filters = [{
             (split(" ", shape)[0]) = [
-              { property = "status", operator = "notEquals", values = ["filters"] },
-              { (split(" ", shape)[1]) = [{ property = "status", operator = "notEquals", values = ["inner filters"] }] },
+              { property = "displayName", operator = "notEquals", values = ["filters"] },
+              { (split(" ", shape)[1]) = [{ property = "displayName", operator = "notEquals", values = ["inner filters"] }] },
             ]
           }]
           breach_threshold_in_minutes = 60
@@ -224,7 +225,7 @@ run "every_list_takes_every_shape_of_group" {
     condition = alltrue(flatten([
       for shape, r in msgraph_resource.sla_policy : [
         for list, root in { set_criteria = r.body.setCriteria, exit_criteria = r.body.exitCriteria, pause_criteria = r.body.pauseCriteria, filters = r.body.timers[0].filters } : [
-          jsonencode([for c in [root.conditions[0], root.conditions[1].conditions[0]] : [c.property, c.operator, c.values]]) == jsonencode([["status", "notEquals", [list]], ["status", "notEquals", ["inner ${list}"]]])
+          jsonencode([for c in [root.conditions[0], root.conditions[1].conditions[0]] : [c.property, c.operator, c.values]]) == jsonencode([["displayName", "notEquals", [list]], ["displayName", "notEquals", ["inner ${list}"]]])
         ]
       ]
     ]))
@@ -1016,7 +1017,7 @@ run "refuses_values_that_do_not_go_with_the_operator" {
           { property = "priority" },
           { property = "assignedTo", operator = "isEmpty", values = ["duty@example.com"] },
           { property = "tags", values = ["VIP", " "] },
-          { property = "tags", values = [null] },
+          { property = "status", values = [null] },
           { any = var.high, values = ["High"] },
           { any = [{ property = "tags", values = [""] }, { property = "priority", values = [] }] },
           { property = "assignedTo", operator = "isEmpty", values = [""] },
@@ -1075,7 +1076,7 @@ run "refuses_exit_criteria_that_are_the_same_as_the_others" {
     sla_policies = {
       "Broken" = merge(var.sound, {
         set_criteria   = [{ all = [{ property = "status", operator = "equals", values = ["Closed"] }] }]
-        pause_criteria = [{ property = "status", values = ["Closed"] }]
+        pause_criteria = [{ property = "status", values = [var.closed] }]
       })
     }
   }
@@ -1248,6 +1249,36 @@ run "warns_about_a_property_it_does_not_know" {
   }
 }
 
+# Graph takes the name of a status too, and Defender then never matches it.
+run "a_status_goes_by_its_id" {
+  command = plan
+
+  variables {
+    sla_policies = {
+      "Statuses" = merge(var.sound, {
+        set_criteria = [
+          { property = "status", operator = "notEquals", values = ["new", "Open", "CLOSED", "ABCDEF01-2345-6789-abcd-ef0123456789"] },
+          { property = "displayName", values = ["Closed"] },
+        ]
+        timers = [{ filters = [{ any = [{ property = "status", values = ["Open"] }] }], breach_threshold_in_minutes = 60 }]
+      })
+    }
+  }
+
+  assert {
+    condition = jsonencode([for c in msgraph_resource.sla_policy["Statuses"].body.setCriteria.conditions : c.values]) == jsonencode([
+      ["00000000-0000-0000-0000-000000000000", "11111111-1111-1111-1111-111111111111", var.closed, "ABCDEF01-2345-6789-abcd-ef0123456789"],
+      ["Closed"],
+    ])
+    error_message = "The names of the three statuses should go out as their ids, in any capitals. An id should go out as it is, and so should the same word in another property."
+  }
+
+  assert {
+    condition     = jsonencode(msgraph_resource.sla_policy["Statuses"].body.timers[0].filters.conditions[0].values) == jsonencode(["11111111-1111-1111-1111-111111111111"])
+    error_message = "A timer's filters should have the id too."
+  }
+}
+
 run "warns_about_a_value_graph_does_not_have" {
   command = plan
 
@@ -1255,7 +1286,7 @@ run "warns_about_a_value_graph_does_not_have" {
     sla_policies = {
       "Misspelt" = merge(var.sound, { set_criteria = [
         { property = "severity", values = ["Hihg", "MEDIUM"] },
-        { property = "priority", values = ["VeryLow", "Urgent", "Now"] },
+        { property = "priority", values = ["VeryLow", "Urgent", "ABCDEF01-2345-6789-abcd-ef0123456789"] },
         { property = "classification", values = ["truePositve"] },
         { property = "determination", values = ["phising"] },
         { property = "status", values = ["On hold"] },
@@ -1268,10 +1299,11 @@ run "warns_about_a_value_graph_does_not_have" {
 
   assert {
     condition = local.value_warning == join("", [
-      "These values are not documented, so the checks may never match. sla_policies[\"Misspelt\"].set_criteria[0]: Hihg; sla_policies[\"Misspelt\"].set_criteria[1]: Urgent, Now; ",
-      "sla_policies[\"Misspelt\"].set_criteria[2]: truePositve; sla_policies[\"Misspelt\"].set_criteria[3]: phising.",
+      "Defender is not known to match these values, so check the spelling. A status is New, Open or Closed, or the id of one that the tenant has added. ",
+      "sla_policies[\"Misspelt\"].set_criteria[0]: Hihg; sla_policies[\"Misspelt\"].set_criteria[1]: Urgent, ABCDEF01-2345-6789-abcd-ef0123456789; ",
+      "sla_policies[\"Misspelt\"].set_criteria[2]: truePositve; sla_policies[\"Misspelt\"].set_criteria[3]: phising; sla_policies[\"Misspelt\"].set_criteria[4]: On hold.",
     ])
-    error_message = "A value that is not documented should be named, whatever its capitals. A status is the tenant's own."
+    error_message = "A value that Defender does not know should be named, whatever its capitals, and so should the name of a status that the tenant has added."
   }
 }
 
@@ -1300,7 +1332,7 @@ run "a_warning_does_not_quote_what_is_sensitive" {
   }
 
   assert {
-    condition     = nonsensitive(local.value_warning) == "These values are not documented, so the checks may never match. sla_policies[\"Misspelt\"].set_criteria[0]; sla_policies[\"Secret\"].set_criteria[2]."
+    condition     = nonsensitive(local.value_warning) == "Defender is not known to match these values, so check the spelling. A status is New, Open or Closed, or the id of one that the tenant has added. sla_policies[\"Misspelt\"].set_criteria[0]; sla_policies[\"Secret\"].set_criteria[2]."
     error_message = "Each value that is wrong should be named by its place, in the other policy too, and one that is right should not."
   }
 }
@@ -1318,14 +1350,15 @@ run "does_not_warn_about_a_value_graph_has" {
           "phishing", "maliciousUserActivity", "notMalicious", "notEnoughDataToValidate", "confirmedActivity", "lineOfBusinessApplication",
         ] },
         { property = "priority", values = ["veryLow", "low", "medium", "high", "critical"] },
-        { property = "severity", values = ["unknown", "informational", "low", "medium", "high"] },
+        { property = "severity", values = ["unknown", "Informational", "low", "medium", "HIGH"] },
+        { property = "status", values = ["new", "Open", "Closed", "ABCDEF01-2345-6789-abcd-ef0123456789"] },
       ] })
     }
   }
 
   assert {
-    condition     = length(local.unknown_values) == 4 && alltrue([for values in local.unknown_values : values == ""])
-    error_message = "A documented value should not be warned about."
+    condition     = length(local.unknown_values) == 6 && alltrue([for values in local.unknown_values : values == ""])
+    error_message = "A documented value should not be warned about in any capitals, nor a status by its name or its id."
   }
 }
 

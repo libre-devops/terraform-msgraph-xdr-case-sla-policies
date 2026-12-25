@@ -46,7 +46,7 @@
           "maxLength": 5000
         },
         "enabled": {
-          "description": "false keeps the policy and leaves new cases out of it. Default true.",
+          "description": "false marks the policy as inactive. Defender was seen to put an inactive policy on new cases all the same. Default true.",
           "type": "boolean"
         },
         "set_criteria": {
@@ -62,7 +62,7 @@
           "$ref": "#/$defs/criteria"
         },
         "reset_time_on_recalculation": {
-          "description": "What happens when a case stops matching its timer and matches another of the policy, as when its severity changes. It then takes that timer's limit: false keeps the time that has passed, true starts from zero.",
+          "description": "What happens when a case stops matching its timer and matches another of the policy, as when its severity changes. It then takes that timer's limit: false keeps the time that has passed, true starts from zero. Left out, it goes on with the limit it had.",
           "type": "boolean"
         },
         "timers": {
@@ -318,7 +318,7 @@
           ]
         },
         "values": {
-          "description": "What to compare with. changed, isEmpty and isNotEmpty take no values, and every other operator needs at least one.",
+          "description": "What to compare with. One matching value is enough. A status is New, Open or Closed, or the id of one that the tenant has added. changed, isEmpty and isNotEmpty take no values, and every other operator needs at least one.",
           "type": "array",
           "minItems": 1,
           "items": {

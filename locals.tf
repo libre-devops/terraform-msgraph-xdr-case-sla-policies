@@ -69,9 +69,17 @@ locals {
     ]...)
   }
 
-  # The documented values of these, in any case. Graph stores any other as well, and a check
-  # on one never matches, so checks.tf warns about it. A tenant has its own statuses, so they cannot
-  # be listed here.
+  # Defender knows a status by its id. Graph stores a name as well, and a check for that never matches, so
+  # the names of these are sent as their ids. They come with Defender, and are the same for incidents and
+  # generic cases. A status that the tenant has added goes by its own id.
+  status_ids = tomap({
+    new    = "00000000-0000-0000-0000-000000000000"
+    open   = "11111111-1111-1111-1111-111111111111"
+    closed = "22222222-2222-2222-2222-222222222222"
+  })
+
+  # The values that these are known to take, in any case. Graph stores any other as well, and a check
+  # on one never matches, so checks.tf warns about it.
   known_values = {
     classification = ["unknown", "falsePositive", "truePositive", "informationalExpectedActivity"]
     determination = [
@@ -80,6 +88,7 @@ locals {
     ]
     priority = ["veryLow", "low", "medium", "high", "critical"]
     severity = ["unknown", "informational", "low", "medium", "high"]
+    status   = values(local.status_ids)
   }
 
   # The answers that must never be asked for again: the ones that worked, and the 404 for a policy that is gone.
@@ -195,7 +204,7 @@ locals {
         "@odata.type" = "#microsoft.graph.security.caseManagement.slaPolicyCondition"
         property      = x.property
         operator      = x.operator != null ? x.operator : try(local.specs[name][at].kind, "") == "list" ? "anyOf" : "equals"
-        values        = x.values
+        values        = x.property != "status" ? x.values : [for value in x.values : value == null ? null : lookup(local.status_ids, lower(value), value)]
       } if length(x.groups) == 0
     }
   }

@@ -11,7 +11,10 @@ locals {
   }
 
   unknown_values = {
-    for at, c in local.all_checks : at => join(", ", [for value in c.values : value if value != null && !contains([for known in local.known_values[c.property] : lower(known)], lower(value))])
+    for at, c in local.all_checks : at => join(", ", [
+      for value in c.values : value
+      if value != null && !contains([for known in local.known_values[c.property] : lower(known)], lower(value)) && !(c.property == "status" && can(regex("^(?i)[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$", value)))
+    ])
     if !startswith(c.property, "customFields.") && contains(keys(local.known_values), c.property)
   }
 
@@ -22,7 +25,7 @@ locals {
   found_properties = join("; ", [for at, property in local.unknown_properties : "${at}: ${property}"])
   found_values     = join("; ", [for at, values in local.unknown_values : "${at}: ${values}" if values != ""])
   property_warning = nonsensitive("Graph is not known to take these properties, so check the spelling. A custom field is written customFields.<key>. ${issensitive(local.found_properties) ? join("; ", keys(local.unknown_properties)) : local.found_properties}.")
-  value_warning    = nonsensitive("These values are not documented, so the checks may never match. ${issensitive(local.found_values) ? join("; ", [for at, values in local.unknown_values : at if values != ""]) : local.found_values}.")
+  value_warning    = nonsensitive("Defender is not known to match these values, so check the spelling. A status is New, Open or Closed, or the id of one that the tenant has added. ${issensitive(local.found_values) ? join("; ", [for at, values in local.unknown_values : at if values != ""]) : local.found_values}.")
 
   # Only the places of the timers, so nonsensitive() gives nothing away here either. The default timer has no
   # filters.

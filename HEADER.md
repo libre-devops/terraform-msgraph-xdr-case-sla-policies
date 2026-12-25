@@ -43,12 +43,11 @@ until a warning and a time until a breach. A case can be under several policies 
 | `pause_criteria` | When the time stops, for as long as a case matches | The time never stops | `pauseCriteria` |
 | `timers` | Minutes to a warning and to a breach, for some of the cases. Timers are tried in order, and the first whose filters match a case is the one that counts | `default_timer` counts for every case | `timers`, with `order` from the position in the list |
 | `default_timer` | The same for a case that no other timer matches | It is required | The last of `timers`, with `isDefault` |
-| `reset_time_on_recalculation` | What happens when a case [stops matching its timer and matches another](https://learn.microsoft.com/en-us/defender-xdr/case-sla-policies#sla-timer-recalculation), as when its severity changes. It then takes that timer's limit: `false` keeps the time that has passed, `true` starts from zero | It goes on with the limit it had, [most likely](#what-the-beta-api-does) | `recalculateCondition` |
-| `enabled` | Whether new cases come under the policy | They do | `isActive` |
+| `reset_time_on_recalculation` | What happens when a case [stops matching its timer and matches another](https://learn.microsoft.com/en-us/defender-xdr/case-sla-policies#sla-timer-recalculation), as when its severity changes. It then takes that timer's limit: `false` keeps the time that has passed, `true` starts from zero | It goes on with the limit it had | `recalculateCondition` |
+| `enabled` | Whether the policy is marked as active. Defender [puts an inactive one on new cases all the same](#what-the-beta-api-does) | It is active | `isActive` |
 
-What a policy does to a case is [documented](https://learn.microsoft.com/en-us/defender-xdr/case-sla-policies), and has
-[not been tried on a live tenant](#what-the-beta-api-does). To have something happen when a case is late, give the
-policy's id to an automation rule, as under [Acting on a breach](#acting-on-a-breach).
+[What a policy does to a case](#what-a-policy-does-to-a-case) has the details. To have something happen when a case is
+late, give the policy's id to an automation rule, as under [Acting on a breach](#acting-on-a-breach).
 
 ## Usage
 
@@ -100,8 +99,10 @@ module "xdr_case_sla_policies" {
 
 Applied as it is, this policy times every new incident in the tenant, and can change the
 [due date](https://learn.microsoft.com/en-us/defender-xdr/manage-incident-cases#set-or-update-the-due-date-and-time) that an
-incident shows. To look at it in the portal first, add `enabled: false`. Without [a sign-in](#before-you-use-it) the
-plan fails with `Failed to obtain a credential`, and a `provider` block alone does not change that.
+incident shows. To try it on a few first, give it `set_criteria` that only those meet, such as a tag. `enabled: false`
+does not hold it back: Defender [times new cases under an inactive policy too](#what-the-beta-api-does). Without
+[a sign-in](#before-you-use-it) the plan fails with `Failed to obtain a credential`, and a `provider` block alone does
+not change that.
 
 The same module block in Terraform alone:
 
@@ -168,13 +169,14 @@ again. Graph takes two levels, and a list of several items is the first of them.
 
 - **The operator** is `equals` unless given, or `anyOf` for a property that holds a list. `changed`, `isEmpty` and
   `isNotEmpty` take no `values`. Every other operator needs at least one.
-- **Give `equals` one value.** Graph accepts several, and what they mean is not documented. For one of several, write
-  an `any` group with a check for each.
-- **Statuses are the tenant's own.** `GET security/caseManagement/caseTypeConfigurations/{case type}/statuses` lists
-  them. Use a `displayName`. The ones your organisation
-  [added](https://learn.microsoft.com/en-us/defender-xdr/manage-case-templates#configure-custom-statuses) are inside `New`, `Open`
-  or `Closed`, under `customStatuses`. If analysts close cases with one of those, end the policy on it too: an `any`
-  group with a check for each.
+- **One of several `values` is enough** for `equals` and `contains`, and capitals do not matter.
+- **A status is `New`, `Open` or `Closed`.** Defender knows a status only by its id, so the module sends the ids of
+  these three. One that your organisation
+  [added](https://learn.microsoft.com/en-us/defender-xdr/manage-case-templates#configure-custom-statuses) goes by its own id, the
+  `customStatusId` in `GET security/caseManagement/caseTypeConfigurations/{case type}/statuses`. If analysts close cases
+  with one of those, end the policy on it too: `values: [Closed, <its id>]`.
+- **`changed` is not for `exit_criteria`.** The policy ends when the property changes, and starts again from zero at the
+  next change of the case, whatever that is.
 - **A custom field is `customFields.<key>`.** `GET security/caseManagement/caseTypeConfigurations/{case type}/customFields`
   lists the fields of a case type, each with an id and a name. Which of the two is the key is
   [not known yet](#what-the-beta-api-does). Graph refuses a key that the case type does not have.
@@ -183,6 +185,28 @@ Both calls need the Microsoft Graph permission `CaseManagement.Read.All` or `Cas
 `CaseManagement.ConfigManage.All`, which the module itself runs with, is not documented for
 [statuses](https://learn.microsoft.com/en-us/graph/api/security-casemanagement-casetypeconfiguration-list-statuses?view=graph-rest-beta#permissions)
 or [custom fields](https://learn.microsoft.com/en-us/graph/api/security-casemanagement-casetypeconfiguration-list-customfields?view=graph-rest-beta#permissions).
+
+### What a policy does to a case
+
+Seen on one tenant on 25 December 2026, on generic cases. Defender did each of these within seconds.
+
+| What happens | What the policy does |
+| ------------ | -------------------- |
+| A case is made that meets `set_criteria` | It comes onto the case, and the time starts |
+| A policy is made, and there are open cases for it already | It comes onto such a case when somebody changes the case, or when a warning or a breach of another policy on it is due. The time starts then, not when the case was made |
+| A case meets `set_criteria` later on | The time starts then |
+| A case stops meeting `set_criteria` | It stays on the case, and the time goes on |
+| Several timers match | The first in the list counts, even if a later one is shorter |
+| A case meets `pause_criteria` | It is `Paused`, and the breach comes later by the length of the pause |
+| A case is closed, and `exit_criteria` do not look for that | It goes on. The warning and the breach still come |
+| A case meets `exit_criteria` | It is `CompletedMet`, or `CompletedBreached` after a breach. The next change of a case that was late turns that into `CompletedMet` |
+| A case stops meeting `exit_criteria` | It starts again from zero |
+| A case comes to a timer that it is late for already, with `reset_time_on_recalculation: false` | It is `Breached` at once |
+| Its timers are changed | A case that has the policy keeps the old warning and breach. A case that gets it afterwards has the new ones |
+| It is deleted | It goes from a case at Defender's next look at that case, without a completed status |
+
+- A warning is counted from the start, not back from the breach. 180 and 240 minutes are three and four hours after it.
+- `changed` in `set_criteria` is met by a change, and not by a new case.
 
 ### Acting on a breach
 
@@ -214,7 +238,9 @@ module "xdr_automation_rules" {
 
 Automation rules have names of their own for the case types, `Incident` for `incidentCase` and `Default` for
 `genericCase`. The statuses are `Active`, `AtRisk`, `Breached`, `Paused`, `CompletedMet` for a case that was completed
-in time, and `CompletedBreached` for one that was late.
+in time, and `CompletedBreached` for one that was late. On generic cases a rule acted on each of these within seconds. Act
+on `Breached` to catch what is late, because a late case goes on to `CompletedMet`
+[at its next change](#what-a-policy-does-to-a-case).
 
 ## What the plan refuses
 
@@ -233,7 +259,9 @@ One plan reports every problem in every policy, with where it is and what to wri
 - `exit_criteria` that are the same as `pause_criteria` or `set_criteria`
 - a time that is not a whole number of minutes, a breach under 5, a warning under 3, and a warning that is not before
   its breach
-- more than 15 timers in a policy, counting `default_timer`, and a `description` longer than 5,000 characters
+- more than 15 timers in a policy, counting `default_timer`
+- a `description` longer than 5,000 characters. An emoji is one character to the plan and two to Graph, so the apply can
+  still refuse a name or a description that is close to its limit
 - [a policy that is for another case type](#when-the-policy-is-for-another-case-type), once nothing else is wrong
 
 A value of the wrong kind stops Terraform before any of this. For `Closed` without its list the error names the policy
@@ -247,8 +275,8 @@ name or a text of your own still passes, and repeats the call until its timeout.
 The plan warns, without failing, about:
 
 - a property it does not know, which Graph may take by now
-- a `classification`, `determination`, `priority` or `severity` that is not documented. Graph stores it without
-  complaint, and the check may then never match
+- a `classification`, `determination`, `priority` or `severity` that is not documented, and a `status` that is neither
+  `New`, `Open` or `Closed` nor an id. Graph stores it without complaint, and the check may then never match
 - a timer with the same filters as one before it, which is never used
 
 A warning quotes the property or the value, and for a sensitive one it gives only the place.
@@ -290,7 +318,8 @@ The schema and the plan have the same rules, with these differences:
   and a name with a line break. The plan takes them.
 - **Comparisons and known values.** Only the plan finds a warning that is not before its breach, names that differ only
   in their capitals, `exit_criteria` that are the same as other criteria, a timer that is never used, more than 30
-  policies over several files, and a `classification`, `determination`, `priority` or `severity` that is not documented.
+  policies over several files, and a value of `classification`, `determination`, `priority`, `severity` or `status` that
+  Defender may not know.
   The tools read one file at a time, so neither sees one name in two files.
 
 ## Testing a configuration that uses this module
@@ -313,9 +342,9 @@ run "plan" {
 - **A warning fails a test**, and a test cannot expect one from inside a module. So the configuration must have nothing
   that [the plan warns about](#what-the-plan-refuses).
 - **A warning that the plan cannot decide fails it too.** That is so when one of these is not known until the apply: a
-  property, a list of criteria, a value of `classification`, `determination`, `priority` or `severity`, and, in a policy
-  with several timers, any value in a filter. Give the test that value: an `override_resource` block for the resource
-  that makes it, with `override_during = plan`.
+  property, a list of criteria, a value of `classification`, `determination`, `priority`, `severity` or `status`, and, in
+  a policy with several timers, any value in a filter. Give the test that value: an `override_resource` block for the
+  resource that makes it, with `override_during = plan`.
 
 ## Before you use it
 
@@ -337,7 +366,9 @@ run "plan" {
 - **See the policies at work in the Defender portal.** They are under **Cases** > **Case management settings** >
   **Incidents** or **Generic** > [**SLA management**](https://learn.microsoft.com/en-us/defender-xdr/manage-case-templates#configure-sla-policies).
   A case, and the list of cases, show the policy, its state and the time left. The activity history of a case has every
-  change of state, and the `SecurityCase` table in advanced hunting is there for reports.
+  change of state. For reports there is a
+  [`SecurityCase`](https://learn.microsoft.com/en-us/defender-xdr/case-sla-policies#report-on-sla-performance) table,
+  which a tenant may not have yet.
 - **Not every tenant has `exposureCase`.** Where it is missing, Graph answers `404` to a policy of that type, and the
   apply fails. The other policies are still created, but see [when Graph refuses one policy](#when-graph-refuses-one-policy).
 - **The next apply undoes what somebody changed in the portal.** The plan shows it first, and that includes a part that
@@ -374,8 +405,10 @@ that is already applied, twice.
 
 A policy is created with `POST security/caseManagement/caseTypeConfigurations/{case type}/slaPolicies`, and changed and
 deleted with `PATCH` and `DELETE` on its own address. A warning that is not set and the filters of the default timer go
-as `null`. A second request sends `description`, `setCriteria`, `pauseCriteria` and `recalculateCondition` again, with
-`null` for one that is not set. The provider does not send a value changed to null
+as `null`, and `New`, `Open` and `Closed` go as the ids of those statuses.
+
+A second request sends `description`, `setCriteria`, `pauseCriteria` and `recalculateCondition` again, with `null` for
+one that is not set. The provider does not send a value changed to null
 ([microsoft/terraform-provider-msgraph#170](https://github.com/microsoft/terraform-provider-msgraph/issues/170)), so one
 taken out of the configuration would otherwise stay in Graph.
 
@@ -383,8 +416,8 @@ taken out of the configuration would otherwise stay in Graph.
 
 | Change | What happens to the policy |
 | ------ | -------------------------- |
-| A new name, a new `case_type`, or a `case_type` that is not known until the apply, even if it turns out the same | It is deleted, and then another is created, with a new id |
-| Any timer, or their order | It keeps its id, and every one of its timers gets a new id |
+| A new name, a new `case_type`, or a `case_type` that is not known until the apply, even if it turns out the same | It is deleted, and then another is created, with a new id. The time of every open case starts again from zero |
+| Any timer, or their order | It keeps its id, and every one of its timers gets a new id. A case that it is timing keeps its old warning and breach |
 | Anything else in a policy | It and its timers keep their ids |
 | `timeouts`, `retry_error_message_regex`, `ignore_missing_property` or `api_version` | The second request is sent again for every policy, and changes nothing in it |
 
@@ -477,8 +510,8 @@ Windows PowerShell 5.1 drops the inner quotes of an address. There, write each o
 
 ## What the beta API does
 
-Seen on one tenant on 24 December 2026, signed in as an application, by calling Graph directly and by running this module
-and both examples. Any of it may change without notice.
+Seen on one tenant on 24 and 25 December 2026, signed in as an application, by calling Graph directly and by running this
+module and both examples. Any of it may change without notice.
 
 | What Graph does | What you would see | What the module does |
 | --------------- | ------------------ | -------------------- |
@@ -487,20 +520,18 @@ and both examples. Any of it may change without notice.
 | Refuses a new `displayName` | `400` | Replaces the policy |
 | Takes a name once in the tenant, in any capitals and on any case type | `409` | Deletes a policy before it creates its replacement |
 | Accepts a policy without `isActive`, and from then on breaks off every list of the policies part-way, until that policy is deleted | A list that is not valid JSON | Always sends `isActive` |
-| Accepts a status, a priority or a severity that does not exist | A check that never matches | Warns, except for a status |
-| Accepts filters on the default timer | No error. What they do there is not known | Sends `null` for them, so the plan shows any that were added |
+| Accepts a status, a priority or a severity that does not exist | A check that never matches | Warns |
+| Accepts the name of a status, which is how the [documented example](https://learn.microsoft.com/en-us/graph/api/security-casemanagement-casetypeconfiguration-post-slapolicies?view=graph-rest-beta#examples) has it, and matches only the id | A policy that goes on after the case is closed | Sends the ids of `New`, `Open` and `Closed` |
+| Keeps `isActive: false`, and Defender puts the policy on new cases all the same, although it is [documented](https://learn.microsoft.com/en-us/graph/api/resources/security-casemanagement-slapolicydefinition?view=graph-rest-beta#properties) to leave them out. It did so eleven minutes after the change, and with a policy made that way | Cases timed by a policy with `enabled: false` | Sends `enabled` as it is. To stop a policy, take it out or narrow its `set_criteria` |
+| Accepts filters on the default timer, and ignores them | No error, and cases that get a time they were not meant to have | Sends `null` for them, so the plan shows any that were added |
 | Gives every timer a new id when `timers` is sent without their ids | Timer ids that change with an unrelated edit | Sends `timers` only when a timer changed |
 | Returns `@odata.type` for a group that is inside another, and not for the outer one, whichever was sent | A change on every plan | Sends the type for the inner ones only |
 
 Not tested on a live tenant yet:
 
-- What a policy does to a case: which cases it covers, which timer counts, when the time starts, stops and starts again,
-  when a case is at risk or breached, and whether an automation rule then runs.
-- What becomes of the cases a policy is timing when its timers change, or when it is disabled, replaced or deleted.
-- `reset_time_on_recalculation`. [The portal](https://learn.microsoft.com/en-us/defender-xdr/manage-case-templates#create-an-sla-policy)
-  has three choices for a case that comes to match another timer: go on with the original limit, take the new limit and
-  keep the elapsed time, or take the new limit and start from zero. They fit an input that is left out, `false` and
-  `true`, but that is not documented.
+- A policy at work on an incident. [What a policy does to a case](#what-a-policy-does-to-a-case) was seen on generic
+  cases. Both case types have the same three statuses, with the same ids.
+- Whether a policy changes the due date of a case that has one. It set none on a case without one.
 - The limit of 30 policies, a plan with `CaseManagement.Read.All` alone, and signing in as a person.
 - Whether `priority` matches incident cases. Graph takes it for them, and the
   [documented example](https://learn.microsoft.com/en-us/graph/api/security-casemanagement-casetypeconfiguration-post-slapolicies?view=graph-rest-beta#examples)
@@ -509,7 +540,9 @@ Not tested on a live tenant yet:
 - Whether a check for `Closed` also matches a case in a status that was added under it.
 - Which of the two a custom field goes by, its id or its name. The tenant had none to ask about. A case itself takes
   [the name](https://learn.microsoft.com/en-us/graph/api/security-casemanagement-casetypeconfiguration-list-customfields?view=graph-rest-beta).
-- Whether capitals matter in a value, and the operators and the form of the values that custom fields and times take.
+- The operators and the form of the values that custom fields take. `dueDateTime` and `createdDateTime` take a time like
+  `2027-03-03T04:04:04Z`.
+- What several `values` mean for `notEquals` and `doesNotContain`. A check for each leaves no doubt.
 - Exposure cases, and which properties they have.
 
 ## Examples
@@ -517,7 +550,7 @@ Not tested on a live tenant yet:
 - [`examples/minimal`](./examples/minimal): one YAML file with one policy. High severity incidents, a warning after four
   hours, a breach after eight.
 - [`examples/complete`](./examples/complete): four policies from a folder of YAML, a file per team: timers by severity, a
-  wait for an analyst, a pause, a group, and a policy that is not enabled yet.
+  wait for an analyst, a pause, a group, and one time for every case with a tag.
 
 An example's policies are as real as your own. They time the cases in your tenant, and destroying the example deletes
 them.

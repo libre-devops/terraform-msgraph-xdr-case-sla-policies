@@ -25,12 +25,12 @@ run "complete_example" {
 
   assert {
     condition = { for name, policy in output.sla_policies : name => [policy.case_type, policy.enabled] } == {
-      "Detection change"                = ["genericCase", false]
+      "Detection change"                = ["genericCase", true]
       "Threat hunt request"             = ["genericCase", true]
       "Incident pick-up"                = ["incidentCase", true]
       "Incident resolution by severity" = ["incidentCase", true]
     }
-    error_message = "Every file's policies should reach the module, and only the one that says so should be off."
+    error_message = "Every file's policies should reach the module."
   }
 }
 
@@ -56,7 +56,7 @@ run "every_key" {
     condition = jsonencode(msgraph_resource.sla_policy["Every key"].body.exitCriteria) == jsonencode({
       logicalOperator = "or"
       conditions = [
-        { "@odata.type" = "#microsoft.graph.security.caseManagement.slaPolicyCondition", property = "status", operator = "equals", values = ["Closed"] },
+        { "@odata.type" = "#microsoft.graph.security.caseManagement.slaPolicyCondition", property = "status", operator = "equals", values = ["22222222-2222-2222-2222-222222222222"] },
         {
           "@odata.type"   = "#microsoft.graph.security.caseManagement.slaPolicyCriteriaBlock"
           logicalOperator = "and"

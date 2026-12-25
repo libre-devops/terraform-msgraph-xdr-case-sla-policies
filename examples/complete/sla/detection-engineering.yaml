@@ -1,10 +1,8 @@
 # yaml-language-server: $schema=../../../schema/sla-policies.schema.json
 sla_policies:
-  # Written and reviewed, and not in use yet: delete the enabled line to turn it on.
   Detection change:
     case_type: genericCase
     description: Time to finish a requested change to a detection.
-    enabled: false
     set_criteria:
       - property: tags
         values: [Detection change]

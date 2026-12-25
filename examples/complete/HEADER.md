@@ -23,13 +23,13 @@ fails the plan.
 | [`incident-response.yaml`](./sla/incident-response.yaml) | Incident resolution by severity | Every incident, with a timer by severity and a tag that stops the time |
 | | Incident pick-up | High severity incidents only, until an analyst takes one or it is closed |
 | [`threat-hunting.yaml`](./sla/threat-hunting.yaml) | Threat hunt request | Generic cases with a tag, and a shorter timer for one of two reasons |
-| [`detection-engineering.yaml`](./sla/detection-engineering.yaml) | Detection change | A policy that is not enabled yet |
+| [`detection-engineering.yaml`](./sla/detection-engineering.yaml) | Detection change | Generic cases with a tag, and one time for them all |
 
 The tags are examples. Use the ones your analysts put on cases. If they close cases with a status of your own,
-add it beside `Closed`. `GET security/caseManagement/caseTypeConfigurations/{case type}/statuses` lists them.
+add its id beside `Closed`. `GET security/caseManagement/caseTypeConfigurations/{case type}/statuses` lists them.
 
 Runs as a service principal with Microsoft Graph's `CaseManagement.ConfigManage.All`. The
-policies that are enabled time the cases in your tenant, and destroying the example deletes all four.
+policies time the cases in your tenant, and destroying the example deletes them.
 
 To try it with local state, copy `backend_override.tf.example` to `backend_override.tf`, then run `terraform init`
 and `terraform plan`. A plan changes nothing.
